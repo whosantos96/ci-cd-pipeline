@@ -1,0 +1,34 @@
+name: Build and deliver container
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: shipping-demo:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v
+      - run: python pipeline.py build --image "$IMAGE"
+      - run: python pipeline.py smoke --image "$IMAGE"
+      - if: github.event_name != 'pull_request'
+        run: python pipeline.py package --image "$IMAGE"
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shipping-demo-${{ github.sha }}
+          path: out/shipping-demo.*
+          if-no-files-found: error
+          retention-days: 14
